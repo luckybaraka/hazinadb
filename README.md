@@ -79,7 +79,7 @@ A write takes the same path down, but stays in memory until commit.
 
 ## Chapter by chapter
 
-The project follows the order of [Build Your Own Database From Scratch in Go](https://build-your-own.org/database/) by James Smith. Chapters 1 to 7 are free to read online. Chapters 8 to 14 are in the paid edition, so for those I took only the topic and worked out the design myself. All the code is my own, and it departs from the book where I preferred another solution.
+The project follows the order of [Build Your Own Database From Scratch in Go](https://build-your-own.org/database/) by James Smith. Chapters 1 to 7 are free to read online. Chapters 8 to 14 are in the paid edition, so those parts take only the topic from the book and have their own design. No code is copied from the book, and the tables below show where the design departs from it.
 
 ### Part 1: storage engine
 
