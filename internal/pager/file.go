@@ -57,7 +57,41 @@ func createFile(path string) (err error) {
 	defer func() {
 		err = errors.Join(err, tmp.Close(), os.Remove(tmp.Name()))
 	}()
+	if err := writeEmpty(tmp); err != nil {
+		return err
+	}
+	// Link never replaces a file. If another process created the database
+	// first, the caller opens that one.
+	switch err := os.Link(tmp.Name(), path); {
+	case err == nil, errors.Is(err, os.ErrExist):
+	default:
+		if err := createInPlace(path); err != nil {
+			return err
+		}
+	}
+	return syncDir(dir)
+}
 
+// createInPlace is used on filesystems without hard links, such as exFAT. A
+// crash here can leave an incomplete file, which Open reports as corrupt. It
+// holds no data yet and can be deleted.
+func createInPlace(path string) error {
+	f, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0o600)
+	if errors.Is(err, os.ErrExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if err := errors.Join(writeEmpty(f), f.Close()); err != nil {
+		return errors.Join(err, os.Remove(path))
+	}
+	return nil
+}
+
+// writeEmpty writes and syncs the first version of a database: the meta slots
+// and one free list page.
+func writeEmpty(f *os.File) error {
 	m := meta{
 		version:   1,
 		pageCount: metaSlots + 1,
@@ -66,18 +100,10 @@ func createFile(path string) (err error) {
 	image := make([]byte, m.pageCount*PageSize)
 	copy(image[m.version%metaSlots*PageSize:], m.encode())
 	copy(image[metaSlots*PageSize:], newListPage())
-	if _, err := tmp.Write(image); err != nil {
+	if _, err := f.Write(image); err != nil {
 		return err
 	}
-	if err := tmp.Sync(); err != nil {
-		return err
-	}
-	// Link fails if another process created the database first. That is fine:
-	// the caller opens whichever file is there.
-	if err := os.Link(tmp.Name(), path); err != nil && !errors.Is(err, os.ErrExist) {
-		return err
-	}
-	return syncDir(dir)
+	return f.Sync()
 }
 
 // syncDir makes a new directory entry durable.

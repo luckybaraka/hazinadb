@@ -234,3 +234,19 @@ func TestOpenRejectsOtherFiles(t *testing.T) {
 		}
 	}
 }
+
+func TestCreateInPlace(t *testing.T) {
+	t.Parallel()
+	path := filepath.Join(t.TempDir(), "test.db")
+	if err := createInPlace(path); err != nil {
+		t.Fatal(err)
+	}
+	p := openTest(t, path)
+	mustUpdate(t, p, setRange(0, 10, "value"))
+	if err := createInPlace(path); err != nil {
+		t.Fatal(err)
+	}
+	if use := mustCheck(t, p); use.Tree == 0 {
+		t.Fatal("creating an existing database replaced its contents")
+	}
+}
