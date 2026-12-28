@@ -9,7 +9,9 @@ coverage.*
 # Editor / OS noise
 .DS_Store
 
-# Future: on-disk data files produced by durable engines
+# Database files
 *.db
 *.log
 /data/
+
+.vscode/
