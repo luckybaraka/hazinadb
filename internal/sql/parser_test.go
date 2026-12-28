@@ -83,6 +83,13 @@ func TestHostileInputIsRejected(t *testing.T) {
 			t.Errorf("%s: got %.100v, want a nesting error", name, err)
 		}
 	}
+	chain := "select * from t where 1" + strings.Repeat("+1", maxOperators)
+	if _, err := Parse(chain); err != nil {
+		t.Errorf("a chain at the limit was rejected: %v", err)
+	}
+	if _, err := Parse(chain + "+1"); err == nil {
+		t.Error("a chain above the limit was accepted")
+	}
 	if _, err := Parse(strings.Repeat(" ", MaxQuerySize+1)); err == nil {
 		t.Error("an oversized query was accepted")
 	}

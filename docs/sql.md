@@ -70,6 +70,7 @@ Parameters may be `int`, `int32`, `int64`, `string` or `bool`. Their number must
 |---|---|
 | Query text | 1 MiB |
 | Nesting of expressions | 200 levels |
+| Binary operators in one statement | 10,000 |
 | Primary key, encoded | 1,000 bytes |
 | Index entry including the primary key, encoded | 1,000 bytes |
 | Other columns of a row, encoded | 3,000 bytes |
