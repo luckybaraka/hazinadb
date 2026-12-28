@@ -97,6 +97,10 @@ func (c *Cursor) descend(choose func(node) int) error {
 // follow pushes the nodes from page down to a leaf onto the path.
 func (c *Cursor) follow(page uint64, choose func(node) int) error {
 	for {
+		if len(c.path) > maxDepth {
+			c.path = c.path[:0]
+			return errTooDeep
+		}
 		n, err := load(c.reader, page)
 		if err != nil {
 			c.path = c.path[:0]

@@ -148,3 +148,22 @@ func TestRandomOperationsMatchMap(t *testing.T) {
 		})
 	}
 }
+
+// A damaged file can contain a node that is its own child.
+func TestCycleIsReported(t *testing.T) {
+	mem := NewMemory()
+	mem.pages[1] = encode(TypeInternal, []entry{{key: []byte("a"), child: 1}})
+	tree := New(mem, 1)
+	key := []byte("k")
+	_, _, getErr := tree.Get(key)
+	_, deleteErr := tree.Delete(key)
+	for name, err := range map[string]error{
+		"Get": getErr, "Delete": deleteErr, "Set": tree.Set(key, nil),
+		"SeekGE": tree.Cursor().SeekGE(key), "SeekLE": tree.Cursor().SeekLE(nil),
+		"Check": Check(mem, 1, func(uint64) error { return nil }),
+	} {
+		if !errors.Is(err, ErrCorrupt) {
+			t.Errorf("%s: got %v, want ErrCorrupt", name, err)
+		}
+	}
+}

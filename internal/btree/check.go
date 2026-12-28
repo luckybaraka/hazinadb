@@ -17,10 +17,6 @@ func Check(r Reader, root uint64, visit func(page uint64) error) error {
 	return err
 }
 
-// maxDepth bounds the walk so that a cycle in a damaged file cannot recurse
-// forever. A tree this deep would not fit on any disk.
-const maxDepth = 64
-
 type checker struct {
 	reader    Reader
 	visit     func(uint64) error
@@ -31,7 +27,7 @@ type checker struct {
 // walk checks the subtree at page and returns its first key.
 func (c *checker) walk(page uint64, depth int) ([]byte, error) {
 	if depth > maxDepth {
-		return nil, fmt.Errorf("%w: tree deeper than %d levels", ErrCorrupt, maxDepth)
+		return nil, errTooDeep
 	}
 	n, err := load(c.reader, page)
 	if err != nil {

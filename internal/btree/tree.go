@@ -2,6 +2,7 @@ package btree
 
 import (
 	"errors"
+	"fmt"
 	"slices"
 )
 
@@ -11,6 +12,12 @@ var (
 	ErrKeyTooLarge   = errors.New("btree: key exceeds the size limit")
 	ErrValueTooLarge = errors.New("btree: value exceeds the size limit")
 )
+
+// maxDepth bounds every descent, so that a cycle in a damaged file is reported
+// instead of followed forever. A tree this deep would not fit on any disk.
+const maxDepth = 64
+
+var errTooDeep = fmt.Errorf("%w: tree is deeper than %d levels", ErrCorrupt, maxDepth)
 
 // Reader loads pages by number.
 type Reader interface {
@@ -42,7 +49,11 @@ func (t *Tree) Get(key []byte) ([]byte, bool, error) { return Get(t.store, t.roo
 
 // Get looks key up in the tree rooted at root. The result aliases the page.
 func Get(r Reader, root uint64, key []byte) ([]byte, bool, error) {
-	for page := root; page != 0; {
+	page := root
+	for depth := 0; page != 0; depth++ {
+		if depth > maxDepth {
+			return nil, false, errTooDeep
+		}
 		n, err := load(r, page)
 		if err != nil {
 			return nil, false, err
@@ -84,7 +95,7 @@ func (t *Tree) Set(key, value []byte) error {
 		t.root = refs[0].child
 		return nil
 	}
-	refs, err := t.set(t.root, key, value)
+	refs, err := t.set(t.root, 0, key, value)
 	if err != nil {
 		return err
 	}
@@ -102,7 +113,10 @@ func checkKey(key []byte) error {
 }
 
 // set returns the entries that replace page in its parent.
-func (t *Tree) set(page uint64, key, value []byte) ([]entry, error) {
+func (t *Tree) set(page uint64, depth int, key, value []byte) ([]entry, error) {
+	if depth > maxDepth {
+		return nil, errTooDeep
+	}
 	n, err := load(t.store, page)
 	if err != nil {
 		return nil, err
@@ -118,7 +132,7 @@ func (t *Tree) set(page uint64, key, value []byte) ([]entry, error) {
 		}
 	} else {
 		i := n.childFor(key)
-		refs, err := t.set(n.child(i), key, value)
+		refs, err := t.set(n.child(i), depth+1, key, value)
 		if err != nil {
 			return nil, err
 		}
