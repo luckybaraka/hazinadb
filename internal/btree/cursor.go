@@ -110,3 +110,6 @@ func (c *Cursor) follow(page uint64, choose func(node) int) error {
 		page = n.child(i)
 	}
 }
+
+// Cursor returns a cursor over the current version of the tree.
+func (t *Tree) Cursor() *Cursor { return NewCursor(t.store, t.root) }
