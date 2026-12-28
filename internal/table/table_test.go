@@ -192,3 +192,22 @@ func TestInvalidSchemas(t *testing.T) {
 		}
 	}
 }
+
+func TestVerifyFindsIndexDamage(t *testing.T) {
+	tx := beginTest(t)
+	tab := people(t, tx)
+	must(t, tab.AddIndex(tx, "by_age", []int{2}))
+	must(t, tab.Verify(tx))
+	entry := tab.indexKey(tab.Indexes[0], person(4))
+
+	must(t, tx.Delete(entry))
+	if err := tab.Verify(tx); err == nil {
+		t.Error("a missing index entry was not found")
+	}
+	wrong := person(4)
+	wrong[2] = tuple.NewInt(99)
+	must(t, tx.Set(tab.indexKey(tab.Indexes[0], wrong), nil))
+	if err := tab.Verify(tx); err == nil {
+		t.Error("an index entry with the wrong value was not found")
+	}
+}

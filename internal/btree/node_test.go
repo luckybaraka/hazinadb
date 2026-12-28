@@ -68,6 +68,18 @@ func TestSearch(t *testing.T) {
 	}
 }
 
+func TestValidateRejectsInvalidSizes(t *testing.T) {
+	for _, e := range []entry{
+		{key: nil},
+		{key: make([]byte, MaxKeySize+1)},
+		{key: []byte("k"), value: make([]byte, MaxValueSize+1)},
+	} {
+		if err := encode(TypeLeaf, []entry{e}).validate(); !errors.Is(err, ErrCorrupt) {
+			t.Errorf("key %d, value %d: got %v, want ErrCorrupt", len(e.key), len(e.value), err)
+		}
+	}
+}
+
 func FuzzValidate(f *testing.F) {
 	f.Add([]byte(encode(TypeLeaf, leafEntries("a", "1", "b", "2")))[:64])
 	f.Add([]byte{1, 0, 255, 255})

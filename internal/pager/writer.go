@@ -122,7 +122,10 @@ func (w *Writer) popFree() (uint64, bool, error) {
 	if err != nil {
 		return 0, false, err
 	}
-	page, version := head.entry(free.headSeq)
+	page, version, err := head.entry(free.headSeq)
+	if err != nil {
+		return 0, false, err
+	}
 	if version > w.reusable {
 		return 0, false, nil
 	}

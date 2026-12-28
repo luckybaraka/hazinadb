@@ -48,7 +48,10 @@ func (s *Snapshot) Check() (Usage, error) {
 		}
 		pageEnd := (seq/listCapacity + 1) * listCapacity
 		for ; seq < min(pageEnd, m.free.tailSeq); seq++ {
-			freed, _ := list.entry(seq)
+			freed, _, err := list.entry(seq)
+			if err != nil {
+				return use, err
+			}
 			if err := claim(freed, &use.Free); err != nil {
 				return use, err
 			}

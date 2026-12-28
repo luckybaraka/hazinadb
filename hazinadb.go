@@ -71,8 +71,26 @@ func (db *DB) Close() error { return db.kv.Close() }
 // Stats counts the pages of the file by purpose.
 type Stats = pager.Usage
 
-// Check verifies the whole file: checksums, tree structure and page ownership.
-func (db *DB) Check() (Stats, error) { return db.kv.Check() }
+// Check verifies the whole file: checksums, tree structure, page ownership,
+// every row, and that each index matches its table.
+func (db *DB) Check() (Stats, error) {
+	stats, err := db.kv.Check()
+	if err != nil {
+		return stats, err
+	}
+	return stats, db.View(func(tx *Tx) error {
+		tables, err := table.List(tx.kv)
+		if err != nil {
+			return err
+		}
+		for _, t := range tables {
+			if err := t.Verify(tx.kv); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
 
 // Result is the outcome of a statement. Values in Rows are int64, string or
 // bool. Columns is nil if the statement does not return rows.

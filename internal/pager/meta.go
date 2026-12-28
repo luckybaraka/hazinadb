@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"hash/crc32"
+	"math"
 
 	"github.com/luckybaraka/hazinadb/internal/btree"
 )
@@ -71,10 +72,25 @@ func decodeMeta(buf []byte) (meta, error) {
 		return meta{}, fmt.Errorf("pager: unsupported page size %d", v)
 	}
 	field := func(i int) uint64 { return binary.LittleEndian.Uint64(buf[16+8*i:]) }
-	return meta{
+	m := meta{
 		version: field(0), root: field(1), pageCount: field(2),
 		free: freeList{headPage: field(3), headSeq: field(4), tailPage: field(5), tailSeq: field(6)},
-	}, nil
+	}
+	return m, m.validate()
+}
+
+// validate checks the values that the rest of the package relies on.
+func (m meta) validate() error {
+	inFile := func(page uint64) bool { return page >= metaSlots && page < m.pageCount }
+	switch {
+	case m.version == 0 || m.version == math.MaxUint64:
+		return fmt.Errorf("%w: invalid version %d", ErrCorrupt, m.version)
+	case m.root != 0 && !inFile(m.root):
+		return fmt.Errorf("%w: root page %d is out of range", ErrCorrupt, m.root)
+	case !inFile(m.free.headPage) || !inFile(m.free.tailPage) || m.free.headSeq > m.free.tailSeq:
+		return fmt.Errorf("%w: invalid free list position", ErrCorrupt)
+	}
+	return nil
 }
 
 // latestMeta picks the newest valid slot. One damaged slot is expected after a

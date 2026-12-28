@@ -131,8 +131,16 @@ func (n node) validate() error {
 		if end < start+head || base+end > PageSize {
 			return fmt.Errorf("%w: cell %d out of bounds", ErrCorrupt, i)
 		}
-		if n.leaf() && leafCellHead+int(binary.LittleEndian.Uint16(n[base+start:])) > end-start {
-			return fmt.Errorf("%w: key %d out of bounds", ErrCorrupt, i)
+		keySize, valueSize := end-start-head, 0
+		if n.leaf() {
+			total := keySize
+			keySize = int(binary.LittleEndian.Uint16(n[base+start:]))
+			valueSize = total - keySize
+		}
+		// Splitting relies on these limits, so a larger pair must not be
+		// accepted even though it could be read.
+		if keySize < 1 || keySize > MaxKeySize || valueSize < 0 || valueSize > MaxValueSize {
+			return fmt.Errorf("%w: cell %d has invalid sizes", ErrCorrupt, i)
 		}
 		start = end
 	}

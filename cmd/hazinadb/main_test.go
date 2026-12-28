@@ -109,3 +109,12 @@ func TestShellKeepsQuotedTextAndIgnoresComments(t *testing.T) {
 		t.Fatalf("got %q, %v; the line ending inside quotes was changed", got, err)
 	}
 }
+
+func TestErrorsDoNotReachTheTerminalRaw(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "test.db")
+	script := "create table t (k text primary key); insert into t values ('\x1b]0;x\x07'); insert into t values ('\x1b]0;x\x07');\n"
+	_, errOut, err := runShell(t, true, script, path)
+	if err != nil || !strings.Contains(errOut, "duplicate primary key") || strings.ContainsAny(errOut, "\x1b\x07") {
+		t.Fatalf("printed %q, %v; want the error without control characters", errOut, err)
+	}
+}

@@ -13,6 +13,10 @@ import (
 // recursive and must not exhaust the stack on hostile input.
 const maxNesting = 200
 
+// maxOperators limits the binary operators in one statement. A chain such as
+// 1+1+1 needs no recursion to parse, but its tree is evaluated recursively.
+const maxOperators = 10_000
+
 // reserved words cannot be used as identifiers unless they are quoted.
 var reserved = []string{
 	"and", "as", "asc", "by", "create", "delete", "desc", "drop", "false", "from", "index",
@@ -40,7 +44,7 @@ func Parse(src string) ([]Query, error) {
 		if p.peek().kind == tokenEnd {
 			return out, nil
 		}
-		p.params = 0
+		p.params, p.ops = 0, 0
 		stmt := p.statement()
 		if p.err == nil && p.peek().kind != tokenEnd {
 			p.expectSymbol(";")
@@ -72,6 +76,7 @@ type parser struct {
 	pos    int
 	params int
 	depth  int
+	ops    int
 	err    error
 }
 
@@ -363,6 +368,10 @@ func (p *parser) binary(level int) Expr {
 	for {
 		t := p.peek()
 		if t.kind != tokenWord && t.kind != tokenSymbol || !slices.Contains(levels[level], t.text) {
+			return left
+		}
+		if p.ops++; p.ops > maxOperators {
+			p.fail(t, "more than %d operators in one statement", maxOperators)
 			return left
 		}
 		p.next()
