@@ -4,7 +4,6 @@ package table
 
 import (
 	"encoding/binary"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -28,7 +27,7 @@ var (
 // indexes get their own numbers, starting at firstID.
 const (
 	spaceNextID  = 1 // one key holding the next unused number
-	spaceCatalog = 2 // table name -> definition as JSON
+	spaceCatalog = 2 // table name -> definition
 	firstID      = 100
 )
 
@@ -41,24 +40,24 @@ type Row []tuple.Value
 
 // Column describes a table column.
 type Column struct {
-	Name string     `json:"name"`
-	Type tuple.Type `json:"type"`
+	Name string
+	Type tuple.Type
 }
 
 // Index describes a secondary index. Columns are positions in Table.Columns.
 type Index struct {
-	ID      uint32 `json:"id"`
-	Name    string `json:"name"`
-	Columns []int  `json:"columns"`
+	ID      uint32
+	Name    string
+	Columns []int
 }
 
 // Table is a table definition.
 type Table struct {
-	ID         uint32   `json:"id"`
-	Name       string   `json:"name"`
-	Columns    []Column `json:"columns"`
-	PrimaryKey []int    `json:"primary_key"`
-	Indexes    []Index  `json:"indexes,omitempty"`
+	ID         uint32
+	Name       string
+	Columns    []Column
+	PrimaryKey []int
+	Indexes    []Index
 }
 
 // ColumnIndex returns the position of the named column, or -1.
@@ -124,14 +123,6 @@ func Load(tx *kv.Tx, name string) (*Table, error) {
 	return decode(data)
 }
 
-func decode(data []byte) (*Table, error) {
-	t := &Table{}
-	if err := json.Unmarshal(data, t); err != nil {
-		return nil, fmt.Errorf("table definition: %w", err)
-	}
-	return t, nil
-}
-
 // List returns every table definition, ordered by name.
 func List(tx *kv.Tx) ([]*Table, error) {
 	prefix := spaceKey(spaceCatalog)
@@ -148,11 +139,7 @@ func List(tx *kv.Tx) ([]*Table, error) {
 }
 
 func (t *Table) save(tx *kv.Tx) error {
-	data, err := json.Marshal(t)
-	if err != nil {
-		return err
-	}
-	if err := tx.Set(spaceKey(spaceCatalog, tuple.NewText(t.Name)), data); err != nil {
+	if err := tx.Set(spaceKey(spaceCatalog, tuple.NewText(t.Name)), t.encode()); err != nil {
 		return fmt.Errorf("store definition of table %s: %w", t.Name, err)
 	}
 	return nil
