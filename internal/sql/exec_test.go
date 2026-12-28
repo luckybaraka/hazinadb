@@ -127,6 +127,7 @@ func TestPlans(t *testing.T) {
 		"select * from t where c = 'x'":                   "range on t using index by_c (c = 'x'), filter",
 		"select * from t where c >= 'x' and b = 1":        "range on t using index by_bc (b = 1, c >= 'x'), filter",
 		"select * from t where a = 1 or b = 2":            "scan on t using primary key, filter",
+		"select * from t where c != 'x'":                  "scan on t using primary key, filter",
 		"select * from t order by a desc, b desc":         "scan on t using primary key, descending",
 		"select * from t order by a desc, b":              "scan on t using primary key, sort",
 		"select * from t where a = 1 order by b":          "range on t using primary key (a = 1), filter",

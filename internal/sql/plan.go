@@ -69,7 +69,7 @@ func collect(e Expr, columns map[int]*limits) {
 			op = mirrored
 		}
 	}
-	if !isCol || !isLit {
+	if !isCol || !isLit || op == "!=" || op == "or" {
 		return
 	}
 	l := columns[col.Index]
