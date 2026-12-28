@@ -18,6 +18,7 @@ CI runs `make check` on Linux and macOS.
 | A crash never loses a commit or exposes half of one | Simulated crash after every file operation | [`pager/crash_test.go`](../internal/pager/crash_test.go) |
 | A failed write or sync is not hidden | Injected errors at each step of a commit | [`pager/crash_test.go`](../internal/pager/crash_test.go) |
 | Every page has exactly one owner | A checker for the whole file, also available as `hazinadb -check FILE` | [`pager/check.go`](../internal/pager/check.go) |
+| Every index matches its table | A checker for rows and indexes, also part of `hazinadb -check FILE` | [`table/verify.go`](../internal/table/verify.go) |
 | Transactions are serializable | One case per kind of conflict, and concurrent counters | [`kv/kv_test.go`](../internal/kv/kv_test.go) |
 | Encoded values sort correctly | Every pair from a list of edge cases | [`tuple/tuple_test.go`](../internal/tuple/tuple_test.go) |
 | Indexes never change a result | Random queries with and without indexes | [`sql/exec_test.go`](../internal/sql/exec_test.go) |

@@ -67,3 +67,9 @@ Every key starts with a 4-byte big-endian number that says what it belongs to.
 | 100 and up, index | Indexed values, then primary key values | Empty |
 
 [Architecture](architecture.md#rows-and-indexes) describes how values are encoded.
+
+## Damaged and untrusted files
+
+Checksums catch accidental damage. They are not signatures, so they cannot reveal a file that someone built on purpose to mislead. Sizes, page numbers and tree depth are checked while reading, and `hazinadb -check FILE` verifies the whole file. Run it before using a file from an unknown source.
+
+The file is memory-mapped. If another program makes it shorter while it is open, the operating system stops the process. New files can be read and written only by their owner, which prevents this unless the permissions are changed.

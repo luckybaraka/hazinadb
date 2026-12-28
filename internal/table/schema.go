@@ -120,7 +120,11 @@ func Load(tx *kv.Tx, name string) (*Table, error) {
 	if !found {
 		return nil, fmt.Errorf("%w: %s", ErrNoTable, name)
 	}
-	return decode(data)
+	t, err := decode(data)
+	if err == nil && t.Name != name {
+		return nil, fmt.Errorf("catalog entry %q holds the definition of %q", name, t.Name)
+	}
+	return t, err
 }
 
 // List returns every table definition, ordered by name.
