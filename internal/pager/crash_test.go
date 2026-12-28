@@ -6,6 +6,7 @@ import (
 	"math/rand/v2"
 	"os"
 	"path/filepath"
+	"strconv"
 	"testing"
 
 	"github.com/luckybaraka/hazinadb/internal/btree"
@@ -166,7 +167,9 @@ func verifyCrashed(t *testing.T, path string, cut, oldest int, contents []map[st
 	defer s.Release()
 	commit := 0
 	if v := get(t, s, "commit"); v != "" {
-		fmt.Sscan(v, &commit)
+		if commit, err = strconv.Atoi(v); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if commit < oldest || commit > oldest+1 {
 		t.Fatalf("crash after operation %d: recovered commit %d, want %d or %d", cut, commit, oldest, oldest+1)
