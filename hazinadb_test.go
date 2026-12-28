@@ -85,11 +85,14 @@ func TestFailedStatementAbortsTransaction(t *testing.T) {
 
 func TestExecRejectsBadCalls(t *testing.T) {
 	db := openTemp(t)
+	exec(t, db, "CREATE TABLE t (id INT PRIMARY KEY)")
 	for _, call := range []func() (*hazinadb.Result, error){
 		func() (*hazinadb.Result, error) { return db.Exec("") },
 		func() (*hazinadb.Result, error) { return db.Exec("BEGIN") },
 		func() (*hazinadb.Result, error) { return db.Exec("DROP TABLE a; DROP TABLE b") },
 		func() (*hazinadb.Result, error) { return db.Exec("SELECT ? FROM t", 1.5) },
+		func() (*hazinadb.Result, error) { return db.Exec("DELETE FROM t WHERE id = ?", 1, 2) },
+		func() (*hazinadb.Result, error) { return db.Exec("DELETE FROM t WHERE id = ?") },
 	} {
 		if r, err := call(); err == nil {
 			t.Errorf("got %+v, want an error", r)

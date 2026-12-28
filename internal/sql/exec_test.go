@@ -44,7 +44,7 @@ func (s session) try(query string, args ...tuple.Value) (*Result, error) {
 	}
 	var last *Result
 	for _, stmt := range stmts {
-		if last, err = Execute(s.tx, stmt, args); err != nil {
+		if last, err = Execute(s.tx, stmt.Statement, args); err != nil {
 			return nil, err
 		}
 	}

@@ -19,14 +19,20 @@ var reserved = []string{
 	"set", "table", "true", "update", "values", "where",
 }
 
+// Query is a statement with the number of ? placeholders in it.
+type Query struct {
+	Statement Statement
+	Params    int
+}
+
 // Parse parses a sequence of statements separated by semicolons.
-func Parse(src string) ([]Statement, error) {
+func Parse(src string) ([]Query, error) {
 	tokens, err := tokenize(src)
 	if err != nil {
 		return nil, err
 	}
 	p := &parser{src: src, tokens: tokens}
-	var out []Statement
+	var out []Query
 	for {
 		for p.symbol(";") {
 		}
@@ -41,7 +47,7 @@ func Parse(src string) ([]Statement, error) {
 		if p.err != nil {
 			return nil, p.err
 		}
-		out = append(out, stmt)
+		out = append(out, Query{stmt, p.params})
 	}
 }
 

@@ -43,7 +43,7 @@ func TestExpressionPrecedence(t *testing.T) {
 			t.Errorf("%s: %v", src, err)
 			continue
 		}
-		if got := format(stmts[0].(*Select).Where); got != want {
+		if got := format(stmts[0].Statement.(*Select).Where); got != want {
 			t.Errorf("%s parses as %s, want %s", src, got, want)
 		}
 	}
@@ -96,9 +96,12 @@ func TestMultipleStatements(t *testing.T) {
 	if len(stmts) != 4 {
 		t.Fatalf("got %d statements, want 4", len(stmts))
 	}
-	second := stmts[2].(*Select)
+	second := stmts[2].Statement.(*Select)
 	if p := second.Items[0].Expr.(Param); p.Index != 0 {
 		t.Errorf("parameters are numbered across statements: got %d", p.Index)
+	}
+	if stmts[2].Params != 1 || stmts[0].Params != 0 {
+		t.Errorf("placeholder counts are %d and %d, want 0 and 1", stmts[0].Params, stmts[2].Params)
 	}
 	if name := second.Items[1].Name; name != "a + 'x''y'" {
 		t.Errorf("default column name is %q", name)

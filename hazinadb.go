@@ -211,13 +211,16 @@ func prepare(query string, args []any) (sql.Statement, []tuple.Value, error) {
 	if len(stmts) != 1 {
 		return nil, nil, fmt.Errorf("hazinadb: expected one statement, found %d", len(stmts))
 	}
+	if want := stmts[0].Params; len(args) != want {
+		return nil, nil, fmt.Errorf("hazinadb: query has %d placeholders, got %d values", want, len(args))
+	}
 	values := make([]tuple.Value, len(args))
 	for i, a := range args {
 		if values[i], err = toValue(a); err != nil {
 			return nil, nil, fmt.Errorf("hazinadb: parameter %d: %w", i+1, err)
 		}
 	}
-	return stmts[0], values, nil
+	return stmts[0].Statement, values, nil
 }
 
 func toValue(v any) (tuple.Value, error) {

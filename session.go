@@ -42,7 +42,7 @@ func (s *Session) Run(script string, visit func(*Result) error) error {
 		return err
 	}
 	for _, stmt := range stmts {
-		r, err := s.run(stmt)
+		r, err := s.run(stmt.Statement)
 		if err != nil {
 			return err
 		}
