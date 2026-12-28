@@ -10,7 +10,7 @@ HazinaDB is a relational database written from scratch in Go. It stores tables i
 | **Durability** | Atomic commits, tested by simulating a crash after every file operation |
 | **Transactions** | Serializable, with readers and writers that do not block each other |
 | **Queries** | SQL parser, type checker, planner with secondary indexes, `EXPLAIN` |
-| **Size** | About 4,600 lines of Go and 2,300 lines of tests |
+| **Size** | About 4,800 lines of Go and 2,400 lines of tests |
 
 ## Try it
 
