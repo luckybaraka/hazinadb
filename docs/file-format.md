@@ -49,11 +49,11 @@ A key has 1 to 1000 bytes and a value in the tree at most 3072, so one pair of m
 |---|---|---|
 | 0 | 2 | Type: 3 |
 | 8 | 8 | Next page of the list, 0 in the last one |
-| 16 | 255 × 16 | Entries: page number, version that released it |
+| 16 | 204 × 20 | Entries: page number (8), version that released it (8), CRC-32C (4) |
 
-The list is a queue. Sequence number `s` is in entry `s % 255` of its page. New entries go to the tail and pages are taken from the head.
+The list is a queue. Sequence number `s` is in entry `s % 204` of its page. New entries go to the tail and pages are taken from the head.
 
-The tail page is the only page changed in place. It has no checksum, because a torn write would make a list invalid even though all the entries that matter are intact. A commit adds entries only after the tail position stored in the previous meta slot, and rewrites the earlier ones with the same bytes.
+The tail page is the only page changed in place. A torn write would break a checksum over the whole page, so each entry has its own, computed over the sequence number, the page number and the version. A commit adds entries only after the tail position stored in the previous meta slot, and rewrites the earlier ones with the same bytes.
 
 ## Keys
 

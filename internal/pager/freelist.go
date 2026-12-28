@@ -3,6 +3,7 @@ package pager
 import (
 	"encoding/binary"
 	"fmt"
+	"hash/crc32"
 )
 
 // The free list is a queue of released pages stored in a chain of pages.
@@ -14,16 +15,18 @@ import (
 //
 //	0    type     uint16, always typeFreeList
 //	8    next     uint64, 0 in the last page
-//	16   entries  255 * (page uint64, version uint64)
+//	16   entries  204 * (page uint64, version uint64, checksum uint32)
 //
 // The tail page is updated in place. That is crash-safe because a commit only
 // writes entries beyond the tail position recorded in the previous meta, and
-// it rewrites earlier bytes with the same contents. For the same reason list
-// pages carry no checksum: a torn write would invalidate it.
+// it rewrites earlier bytes with the same contents. A torn write would break a
+// checksum over the whole page, so each entry has its own. It also covers the
+// sequence number, which exposes entries read from the wrong page. Without it, a
+// damaged entry could name a page in use and cause it to be overwritten.
 const (
 	typeFreeList  = 3
 	listHeader    = 16
-	listEntrySize = 16
+	listEntrySize = 20
 	listCapacity  = (PageSize - listHeader) / listEntrySize
 )
 
@@ -46,15 +49,24 @@ func newListPage() listPage {
 func (p listPage) next() uint64        { return binary.LittleEndian.Uint64(p[8:]) }
 func (p listPage) setNext(page uint64) { binary.LittleEndian.PutUint64(p[8:], page) }
 
-func (p listPage) entry(seq uint64) (page, version uint64) {
+func (p listPage) entry(seq uint64) (page, version uint64, err error) {
 	at := listHeader + seq%listCapacity*listEntrySize
-	return binary.LittleEndian.Uint64(p[at:]), binary.LittleEndian.Uint64(p[at+8:])
+	if entryChecksum(seq, p[at:at+16]) != binary.LittleEndian.Uint32(p[at+16:]) {
+		return 0, 0, fmt.Errorf("%w: checksum mismatch in free list entry %d", ErrCorrupt, seq)
+	}
+	return binary.LittleEndian.Uint64(p[at:]), binary.LittleEndian.Uint64(p[at+8:]), nil
+}
+
+func entryChecksum(seq uint64, body []byte) uint32 {
+	prefix := binary.LittleEndian.AppendUint64(nil, seq)
+	return crc32.Update(crc32.Checksum(prefix, castagnoli), castagnoli, body)
 }
 
 func (p listPage) setEntry(seq, page, version uint64) {
 	at := listHeader + seq%listCapacity*listEntrySize
 	binary.LittleEndian.PutUint64(p[at:], page)
 	binary.LittleEndian.PutUint64(p[at+8:], version)
+	binary.LittleEndian.PutUint32(p[at+16:], entryChecksum(seq, p[at:at+16]))
 }
 
 func (p listPage) validate(page uint64) error {

@@ -250,3 +250,30 @@ func TestCreateInPlace(t *testing.T) {
 		t.Fatal("creating an existing database replaced its contents")
 	}
 }
+
+func TestDamagedFreeListEntryStopsWrites(t *testing.T) {
+	t.Parallel()
+	path := filepath.Join(t.TempDir(), "test.db")
+	p := openTest(t, path)
+	for range 5 {
+		mustUpdate(t, p, setRange(0, 10, "value"))
+	}
+	free := p.current.meta.free
+	if err := p.Close(); err != nil {
+		t.Fatal(err)
+	}
+	f, err := os.OpenFile(path, os.O_RDWR, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := int64(free.headPage*PageSize + listHeader + free.headSeq%listCapacity*listEntrySize)
+	if _, err := f.WriteAt([]byte{0xee}, at); err != nil {
+		t.Fatal(err)
+	}
+	f.Close()
+
+	p = openTest(t, path)
+	if err := update(p, setRange(0, 10, "new")); !errors.Is(err, ErrCorrupt) {
+		t.Fatalf("got %v, want ErrCorrupt", err)
+	}
+}
