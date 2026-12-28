@@ -112,6 +112,14 @@ func (p *Pager) Snapshot() (*Snapshot, error) {
 	return &Snapshot{pager: p, state: p.current}, nil
 }
 
+// OldestReader returns the oldest version that an open snapshot or writer uses,
+// or the current version if there are none.
+func (p *Pager) OldestReader() uint64 {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.oldestReader()
+}
+
 // oldestReader returns the oldest version that is still being read, or the
 // current version if there are no readers. The caller holds p.mu.
 func (p *Pager) oldestReader() uint64 {
