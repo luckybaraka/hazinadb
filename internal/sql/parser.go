@@ -1,6 +1,7 @@
 package sql
 
 import (
+	"errors"
 	"slices"
 	"strconv"
 
@@ -49,6 +50,17 @@ func Parse(src string) ([]Query, error) {
 		}
 		out = append(out, Query{stmt, p.params})
 	}
+}
+
+// Complete reports whether src ends with a semicolon that closes a statement,
+// rather than one inside quoted text or a comment. Text with any other error
+// counts as complete, because more input cannot repair it.
+func Complete(src string) bool {
+	tokens, err := tokenize(src)
+	if err != nil {
+		return !errors.Is(err, ErrIncomplete)
+	}
+	return len(tokens) > 1 && tokens[len(tokens)-2].text == ";" && tokens[len(tokens)-2].kind == tokenSymbol
 }
 
 // parser is a recursive descent parser. The first error is kept in err, and

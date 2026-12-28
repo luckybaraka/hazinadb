@@ -83,6 +83,6 @@ func (s *Session) run(stmt sql.Statement) (*Result, error) {
 	return s.db.run(stmt, nil)
 }
 
-// Incomplete reports whether err means that a script ends inside quoted text,
-// so that more input could complete it.
-func Incomplete(err error) bool { return errors.Is(err, sql.ErrIncomplete) }
+// Complete reports whether a script ends with a semicolon outside quoted text
+// and comments, so that it can be run without waiting for more input.
+func Complete(script string) bool { return sql.Complete(script) }

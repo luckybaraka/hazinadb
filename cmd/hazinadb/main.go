@@ -67,63 +67,71 @@ func run(args []string, in io.Reader, out, errOut io.Writer, interactive bool) (
 	defer s.Close()
 	show := func(r *hazinadb.Result) error { return printResult(out, r) }
 	if *command != "" {
-		return s.Run(*command, show)
+		interactive = false
+		err = s.Run(*command, show)
+	} else {
+		err = shell(s, in, out, errOut, interactive, show)
 	}
-	return shell(s, in, out, errOut, interactive, show)
+	if err == nil && !interactive && s.InTx() {
+		return errors.New("the script ended without COMMIT, its transaction was rolled back")
+	}
+	return err
 }
 
-// shell reads statements that end with a semicolon at the end of a line. In a
-// script the first error ends the run. In an interactive shell it is printed.
+// shell runs statements as soon as a line completes them. In a script the first
+// error ends the run. In an interactive shell it is printed.
 func shell(s *hazinadb.Session, in io.Reader, out, errOut io.Writer, interactive bool, show func(*hazinadb.Result) error) error {
-	lines := bufio.NewScanner(in)
-	lines.Buffer(nil, 1<<20)
+	// Lines are read with their original endings, which may be part of quoted
+	// text that is stored.
+	lines := bufio.NewReader(in)
 	var pending strings.Builder
-	prompt := func() {
-		if !interactive {
-			return
+	for {
+		if interactive {
+			fmt.Fprint(out, prompt(s, pending.Len() > 0))
 		}
-		switch {
-		case pending.Len() > 0:
-			fmt.Fprint(out, "     ...> ")
-		case s.InTx():
-			fmt.Fprint(out, "hazinadb*> ")
-		default:
-			fmt.Fprint(out, "hazinadb> ")
+		line, readErr := lines.ReadString('\n')
+		if readErr != nil && readErr != io.EOF {
+			// The last statement may be cut off, so it must not run.
+			return readErr
 		}
-	}
-	runPending := func(last bool) error {
-		err := s.Run(pending.String(), show)
-		if hazinadb.Incomplete(err) && !last {
-			return nil // The semicolon was inside quoted text.
-		}
-		pending.Reset()
-		if err != nil && interactive {
-			fmt.Fprintln(errOut, "error:", err)
-			return nil
-		}
-		return err
-	}
-	for prompt(); lines.Scan(); prompt() {
-		line := lines.Text()
 		if interactive && pending.Len() == 0 {
 			switch strings.TrimSpace(line) {
-			case "":
-				continue
 			case "exit", "quit", ".exit", ".quit":
 				return nil
 			}
 		}
-		pending.WriteString(line + "\n")
-		if strings.HasSuffix(strings.TrimSpace(line), ";") {
-			if err := runPending(false); err != nil {
+		pending.WriteString(line)
+		if readErr == io.EOF {
+			break
+		}
+		if !strings.Contains(line, ";") || !hazinadb.Complete(pending.String()) {
+			continue
+		}
+		err := s.Run(pending.String(), show)
+		pending.Reset()
+		if err != nil {
+			if !interactive {
 				return err
 			}
+			fmt.Fprintln(errOut, "error:", err)
 		}
 	}
 	if interactive {
+		// Leaving with Ctrl-D abandons an unfinished statement.
 		fmt.Fprintln(out)
+		return nil
 	}
-	return errors.Join(lines.Err(), runPending(true))
+	return s.Run(pending.String(), show)
+}
+
+func prompt(s *hazinadb.Session, continued bool) string {
+	switch {
+	case continued:
+		return "     ...> "
+	case s.InTx():
+		return "hazinadb*> "
+	}
+	return "hazinadb> "
 }
 
 func printResult(out io.Writer, r *hazinadb.Result) error {

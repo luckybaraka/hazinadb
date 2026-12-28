@@ -1,6 +1,8 @@
 package main
 
 import (
+	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -60,5 +62,50 @@ func TestCheckDoesNotCreateFiles(t *testing.T) {
 	}
 	if _, err := os.Stat(path); !os.IsNotExist(err) {
 		t.Fatal("check created the file")
+	}
+}
+
+// brokenReader returns its text and then an error instead of the end of input.
+type brokenReader struct{ io.Reader }
+
+func (r brokenReader) Read(p []byte) (int, error) {
+	n, err := r.Reader.Read(p)
+	if err == io.EOF {
+		err = errors.New("connection lost")
+	}
+	return n, err
+}
+
+func TestUnfinishedStatementsDoNotRun(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "test.db")
+	const setup = "create table t (id int primary key); insert into t values (1);"
+	if _, _, err := runShell(t, false, setup, path); err != nil {
+		t.Fatal(err)
+	}
+	var out strings.Builder
+	if err := run([]string{path}, brokenReader{strings.NewReader("delete from t\n")}, &out, &out, false); err == nil {
+		t.Error("the read error was not returned")
+	}
+	if _, _, err := runShell(t, true, "delete from t\n", path); err != nil {
+		t.Error(err)
+	}
+	if _, _, err := runShell(t, false, "begin; delete from t;", path); err == nil {
+		t.Error("a script that ends inside a transaction reported success")
+	}
+	got, _, err := runShell(t, false, "", "-c", "select id from t", path)
+	if err != nil || got != "id\n1\n" {
+		t.Fatalf("table contains %q, %v; want the original row", got, err)
+	}
+}
+
+func TestShellKeepsQuotedTextAndIgnoresComments(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "test.db")
+	script := "create table t (\n  id int primary key, -- the id;\n  note text);\ninsert into t values (1, 'x\r\ny');\n"
+	if _, _, err := runShell(t, false, script, path); err != nil {
+		t.Fatal(err)
+	}
+	got, _, err := runShell(t, false, "", "-c", "select id from t where note = 'x\r\ny'", path)
+	if err != nil || got != "id\n1\n" {
+		t.Fatalf("got %q, %v; the line ending inside quotes was changed", got, err)
 	}
 }

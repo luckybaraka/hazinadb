@@ -186,7 +186,12 @@ func TestSession(t *testing.T) {
 	if r := exec(t, db, "select * from t"); fmt.Sprint(r.Rows) != "[[1] [3]]" {
 		t.Fatalf("got %v, want [[1] [3]]", r.Rows)
 	}
-	if !hazinadb.Incomplete(s.Run("select 'a", ignore)) {
-		t.Fatal("an open quote must be reported as incomplete")
+	for script, want := range map[string]bool{
+		"select 1;": true, "select 1; -- done": true, "select #": true,
+		"select 1": false, "select ';": false, "select 1 -- a;": false, "": false,
+	} {
+		if got := hazinadb.Complete(script); got != want {
+			t.Errorf("Complete(%q) = %v, want %v", script, got, want)
+		}
 	}
 }
