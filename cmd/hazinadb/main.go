@@ -25,7 +25,7 @@ func main() {
 	interactive := err == nil && info.Mode()&os.ModeCharDevice != 0
 	if err := run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr, interactive); err != nil {
 		if !errors.Is(err, flag.ErrHelp) {
-			fmt.Fprintln(os.Stderr, "error:", err)
+			printError(os.Stderr, err)
 		}
 		os.Exit(1)
 	}
@@ -113,7 +113,7 @@ func shell(s *hazinadb.Session, in io.Reader, out, errOut io.Writer, interactive
 			if !interactive {
 				return err
 			}
-			fmt.Fprintln(errOut, "error:", err)
+			printError(errOut, err)
 		}
 	}
 	if interactive {
@@ -154,6 +154,14 @@ func printResult(out io.Writer, r *hazinadb.Result) error {
 		fmt.Fprintln(w, strings.Join(line, "\t"))
 	}
 	return w.Flush()
+}
+
+// printError prints an error, which may quote stored text. Joined errors are
+// separated by newlines, so those are kept.
+func printError(out io.Writer, err error) {
+	for line := range strings.SplitSeq(err.Error(), "\n") {
+		fmt.Fprintln(out, "error:", printable(line))
+	}
 }
 
 // printable replaces control characters, so that stored text cannot break the
