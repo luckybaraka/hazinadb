@@ -12,6 +12,8 @@ HazinaDB is a relational database written from scratch in Go. It stores tables i
 | **Queries** | SQL parser, type checker, planner with secondary indexes, `EXPLAIN` |
 | **Size** | About 4,800 lines of Go and 2,400 lines of tests |
 
+For a guided explanation with diagrams, read [How a Database Works, From the Disk Up](https://luckybaraka.github.io/posts/how-a-database-works/). It builds the engine up one problem at a time, from `fsync` to SQL.
+
 ## Try it
 
 You need Go 1.25 or later on Linux or macOS.
